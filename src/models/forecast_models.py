@@ -809,26 +809,53 @@ def generate_synthetic_stock_data(start_date: str, end_date: str, initial_price:
     return data
 
 def load_stock_data(ticker: str, start_date: str, end_date: str) -> pd.DataFrame:
-    """Load or generate stock data.
+    """Load stock data from local CSV file.
     
     Args:
-        ticker: Stock ticker symbol (unused, for API compatibility)
+        ticker: Stock ticker symbol (for logging only)
         start_date: Start date in 'YYYY-MM-DD' format
         end_date: End date in 'YYYY-MM-DD' format
         
     Returns:
         DataFrame with stock data
     """
-    logger.info(f"Generating synthetic stock data from {start_date} to {end_date}")
-    
-    # Generate synthetic data
-    data = generate_synthetic_stock_data(start_date, end_date)
-    
-    # Ensure the index is a DatetimeIndex
-    if not isinstance(data.index, pd.DatetimeIndex):
-        data.index = pd.to_datetime(data.index)
+    try:
+        # Get the directory of the current script
+        script_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        # Navigate to the project root and then to the data directory
+        data_path = os.path.join(script_dir, '..', 'data', 'tsla_sample.csv')
         
-    return data
+        logger.info(f"Loading stock data from {data_path}")
+        
+        # Read the CSV file
+        data = pd.read_csv(data_path, parse_dates=['Date'], index_col='Date')
+        
+        # Convert index to datetime if it's not already
+        if not isinstance(data.index, pd.DatetimeIndex):
+            data.index = pd.to_datetime(data.index)
+            
+        # Filter data for the requested date range
+        start_date = pd.to_datetime(start_date)
+        end_date = pd.to_datetime(end_date)
+        
+        # Ensure the data is within the requested date range
+        mask = (data.index >= start_date) & (data.index <= end_date)
+        data = data.loc[mask]
+        
+        if data.empty:
+            raise ValueError(f"No data found for {ticker} in the specified date range.")
+            
+        logger.info(f"Successfully loaded {len(data)} rows of data for {ticker}")
+        return data
+        
+    except FileNotFoundError:
+        raise FileNotFoundError(
+            f"Could not find the data file at {data_path}. "
+            "Please ensure the file exists and the path is correct."
+        )
+    except Exception as e:
+        logger.error(f"Error loading stock data: {str(e)}")
+        raise
 
 
 def main():
